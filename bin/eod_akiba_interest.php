@@ -2,15 +2,27 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../classes/Database.php';
 require_once __DIR__ . '/../classes/AkibaInterestService.php';
+require_once __DIR__ . '/../classes/EodRunLogger.php';
+$runId = bin2hex(random_bytes(6));
+EodRunLogger::write('akiba-interest-eod', 'START', "Run {$runId} started.");
 try {
     $pdo = Database::connection();
     $result = AkibaInterestService::runEndOfDay($pdo);
-    echo '[' . date('Y-m-d H:i:s') . "] Akiba EOD completed for {$result['batch_date']}\n";
-    echo "  - Daily entries posted: {$result['processed']}\n";
-    echo '  - Interest posted: KES ' . number_format($result['interest'], 2) . "\n";
-    echo '  - Annual rate: ' . number_format($result['rate'], 4) . "%\n";
+    EodRunLogger::write('akiba-interest-eod', 'SUCCESS', sprintf(
+        'Run %s completed; batch date=%s; daily entries posted=%d; interest posted=KES %s; annual rate=%s%%.',
+        $runId,
+        $result['batch_date'],
+        $result['processed'],
+        number_format((float)$result['interest'], 2),
+        number_format((float)$result['rate'], 4)
+    ));
 } catch (Throwable $e) {
     error_log('Akiba EOD failure: ' . $e->getMessage());
-    fwrite(STDERR, 'Akiba EOD failed: ' . $e->getMessage() . "\n");
+    try {
+        EodRunLogger::write('akiba-interest-eod', 'ERROR', "Run {$runId} failed: " . $e->getMessage());
+    } catch (Throwable $logError) {
+        fwrite(STDERR, 'EOD log write failed: ' . $logError->getMessage() . PHP_EOL);
+        fwrite(STDERR, 'Akiba EOD failed: ' . $e->getMessage() . PHP_EOL);
+    }
     exit(1);
 }

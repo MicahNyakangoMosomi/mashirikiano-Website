@@ -10,10 +10,13 @@ Run the EOD command once every night, after contributions and withdrawals for th
 php /path/to/mashirikiano-Website/bin/eod_akiba_interest.php
 ```
 
-Example Linux crontab entry for 23:55 East Africa Time (configure the server timezone accordingly):
+Both EOD scripts append timestamped `START`, `SUCCESS`, and `ERROR` records to `logs/eod_runs.log` in the `Africa/Nairobi` timezone. Entries include a run ID, batch date, and the job summary. Set `EOD_LOG_FILE` to choose another absolute log path. Ensure the web/PHP account can write to the log directory.
+
+Example Linux crontab entries (configure the server timezone to East Africa Time):
 
 ```cron
-55 23 * * * cd /path/to/mashirikiano-Website && /usr/bin/php bin/eod_akiba_interest.php >> logs/eod_akiba_interest.log 2>&1
+55 23 * * * cd /path/to/mashirikiano-Website && EOD_LOG_FILE=/path/to/mashirikiano-Website/logs/eod_runs.log /usr/bin/php bin/eod_akiba_interest.php >> /path/to/mashirikiano-Website/logs/eod_runs.log 2>&1
+57 23 * * * cd /path/to/mashirikiano-Website && EOD_LOG_FILE=/path/to/mashirikiano-Website/logs/eod_runs.log /usr/bin/php bin/eod_loans.php >> /path/to/mashirikiano-Website/logs/eod_runs.log 2>&1
 ```
 
 The unique `(MemberID, CalculationDate)` ledger key and per-member database transaction make reruns safe. Each posting records its calculation date, opening principal, annual rate, interest amount, closing interest, and closing total balance; the account row stores its cumulative interest and last calculated date. Missed dates are caught up once each using the rate configured when the catch-up runs. Use a single scheduler instance to avoid concurrent EOD jobs.

@@ -11,8 +11,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../classes/Database.php';
 require_once __DIR__ . '/../classes/LoanService.php';
+require_once __DIR__ . '/../classes/EodRunLogger.php';
 
-echo "[" . date('Y-m-d H:i:s') . "] Starting Mashirikiano SACCO EOD Loan Batch...\n";
+$runId = bin2hex(random_bytes(6));
+EodRunLogger::write('loans-eod', 'START', "Run {$runId} started.");
 
 try {
     $pdo = Database::connection();
@@ -20,13 +22,21 @@ try {
 
     $summary = LoanService::runEndOfDayBatch($pdo);
 
-    echo "[" . date('Y-m-d H:i:s') . "] EOD Batch Completed Successfully!\n";
-    echo "  - Date: " . $summary['batch_date'] . "\n";
-    echo "  - Active loans processed: " . $summary['processed'] . "\n";
-    echo "  - Newly flagged in arrears: " . $summary['flagged_in_arrears'] . "\n";
-    echo "  - Unpaid rolling interest shifted: KES " . number_format($summary['shifted_interest'], 2) . "\n";
+    EodRunLogger::write('loans-eod', 'SUCCESS', sprintf(
+        'Run %s completed; batch date=%s; active loans processed=%d; newly in arrears=%d; interest shifted=KES %s.',
+        $runId,
+        $summary['batch_date'],
+        $summary['processed'],
+        $summary['flagged_in_arrears'],
+        number_format((float)$summary['shifted_interest'], 2)
+    ));
 } catch (Throwable $e) {
-    echo "[" . date('Y-m-d H:i:s') . "] ERROR executing EOD batch: " . $e->getMessage() . "\n";
+    try {
+        EodRunLogger::write('loans-eod', 'ERROR', "Run {$runId} failed: " . $e->getMessage());
+    } catch (Throwable $logError) {
+        fwrite(STDERR, 'EOD log write failed: ' . $logError->getMessage() . PHP_EOL);
+        fwrite(STDERR, 'Loan EOD run failed: ' . $e->getMessage() . PHP_EOL);
+    }
     exit(1);
 }
 
