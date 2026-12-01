@@ -128,8 +128,8 @@ $akibaTotal = (float)$akibaSummary['total'];
 $akibaHistoryStmt = $pdo->prepare('SELECT CalculationDate, AnnualRate, InterestAmount, ClosingTotalBalance FROM akiba_interest_transactions WHERE MemberID = :mid ORDER BY CalculationDate DESC, InterestTransactionID DESC LIMIT 5');
 $akibaHistoryStmt->execute([':mid' => $member['MemberID']]);
 $akibaHistory = $akibaHistoryStmt->fetchAll();
-$akibaTxStmt = $pdo->prepare("(SELECT COALESCE(TranTime, CreatedAt) AS TxDate, TransactionType AS TxType, Amount AS TxAmount, TranID AS TxRef FROM member_transactions WHERE MemberID = :mid AND TransactionType IN ('contribution','withdrawal')) UNION ALL (SELECT CreatedAt AS TxDate, 'interest' AS TxType, InterestAmount AS TxAmount, CONCAT('AK-', InterestTransactionID) AS TxRef FROM akiba_interest_transactions WHERE MemberID = :mid2) ORDER BY TxDate DESC LIMIT 5");
-$akibaTxStmt->execute([':mid' => $member['MemberID'], ':mid2' => $member['MemberID']]);
+$akibaTxStmt = $pdo->prepare("SELECT COALESCE(TranTime, CreatedAt) AS TxDate, TransactionType AS TxType, Amount AS TxAmount, TranID AS TxRef FROM member_transactions WHERE MemberID = :mid AND TransactionType IN ('contribution','withdrawal') ORDER BY COALESCE(TranTime, CreatedAt) DESC LIMIT 5");
+$akibaTxStmt->execute([':mid' => $member['MemberID']]);
 $akibaTransactions = $akibaTxStmt->fetchAll();
 
 // Total withdrawals
