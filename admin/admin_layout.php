@@ -52,6 +52,7 @@ if (!function_exists('admin_header')) {
             ],
             'messages' => ['label' => 'Messages', 'url' => 'messages'],
             'settings' => ['label' => 'Settings', 'url' => 'settings'],
+            'akiba_interest' => ['label' => 'Akiba Interest', 'url' => 'akiba_interest'],
         ];
         $shellClass = $wide ? 'admin-shell' : 'admin-shell admin-shell--narrow';
         ?>
