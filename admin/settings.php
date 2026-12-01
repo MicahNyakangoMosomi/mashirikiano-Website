@@ -1,12 +1,14 @@
 <?php
 
 require_once __DIR__ . '/../classes/Auth.php';
+require_once __DIR__ . '/../classes/AkibaInterestService.php';
 require_once __DIR__ . '/admin_layout.php';
 
 Auth::requireAdmin();
 Auth::startSession();
 
 $pdo = Database::connection();
+AkibaInterestService::ensureTables($pdo);
 $adminRole = Auth::adminRole();
 $isAdmin = $adminRole === 'admin';
 $message = '';
@@ -36,13 +38,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $message === '') {
         if ($depositAmount === '' || !is_numeric($depositAmount) || (float)$depositAmount < 0) {
             throw new InvalidArgumentException('Enter a valid deposit amount.');
         }
+        $akibaRate = trim((string)($_POST['akiba_interest_rate'] ?? ''));
+        if ($akibaRate === '' || !is_numeric($akibaRate) || (float)$akibaRate < 0 || (float)$akibaRate > 100) {
+            throw new InvalidArgumentException('Enter an annual Akiba interest rate between 0 and 100%.');
+        }
 
         $stmt = $pdo->prepare(
-            'INSERT INTO system_settings (SettingID, DepositAmount)
-             VALUES (1, :deposit_amount)
-             ON DUPLICATE KEY UPDATE DepositAmount = VALUES(DepositAmount)'
+            'INSERT INTO system_settings (SettingID, DepositAmount, AkibaInterestRate)
+             VALUES (1, :deposit_amount, :akiba_rate)
+             ON DUPLICATE KEY UPDATE DepositAmount = VALUES(DepositAmount), AkibaInterestRate = VALUES(AkibaInterestRate)'
         );
-        $stmt->execute([':deposit_amount' => number_format((float)$depositAmount, 2, '.', '')]);
+        $stmt->execute([':deposit_amount' => number_format((float)$depositAmount, 2, '.', ''), ':akiba_rate' => number_format((float)$akibaRate, 4, '.', '')]);
 
         $_SESSION['flash_message'] = 'Settings updated successfully.';
         $_SESSION['flash_message_type'] = 'success';
@@ -55,9 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $message === '') {
     exit;
 }
 
-$settings = ['DepositAmount' => 0.00, 'UpdatedAt' => null];
+$settings = ['DepositAmount' => 0.00, 'AkibaInterestRate' => 0.00, 'UpdatedAt' => null];
 try {
-    $stmt = $pdo->query('SELECT DepositAmount, UpdatedAt FROM system_settings WHERE SettingID = 1 LIMIT 1');
+    $stmt = $pdo->query('SELECT DepositAmount, AkibaInterestRate, UpdatedAt FROM system_settings WHERE SettingID = 1 LIMIT 1');
     $settings = $stmt->fetch() ?: $settings;
 } catch (Throwable $error) {
     error_log('Admin settings load error: ' . $error->getMessage());
@@ -89,7 +95,7 @@ function e($value): string
     <?php endif; ?>
 
     <div class="row g-3 mb-4">
-      <div class="col-md-6">
+      <div class="col-md-4">
         <div class="card metric h-100">
           <div class="card-body">
             <div class="text-muted small">Current Deposit Amount</div>
@@ -97,7 +103,10 @@ function e($value): string
           </div>
         </div>
       </div>
-      <div class="col-md-6">
+      <div class="col-md-4">
+        <div class="card metric h-100"><div class="card-body"><div class="text-muted small">Akiba Annual Interest</div><div class="display-6 fw-bold"><?= number_format((float)$settings['AkibaInterestRate'], 4) ?>%</div></div></div>
+      </div>
+      <div class="col-md-4">
         <div class="card metric h-100">
           <div class="card-body">
             <div class="text-muted small">Last Updated</div>
@@ -110,7 +119,7 @@ function e($value): string
     <section class="card panel">
       <div class="card-body">
         <h1 class="h4 fw-bold mb-1">System Settings</h1>
-        <p class="text-muted mb-4">This amount is copied to new member deposit records during registration.</p>
+        <p class="text-muted mb-4">Deposit amount applies to new registrations. Akiba interest compounds daily on net Akiba plus previously posted interest. A changed rate applies from the next EOD calculation.</p>
 
         <form method="post" class="row g-3" onsubmit="return confirm('Update the global deposit amount for future registrations?');">
           <div class="col-md-6">
@@ -128,6 +137,10 @@ function e($value): string
                 required
               >
             </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="akiba_interest_rate">Akiba annual interest rate (%)</label>
+            <input class="form-control" id="akiba_interest_rate" name="akiba_interest_rate" type="number" min="0" max="100" step="0.0001" value="<?= e(number_format((float)$settings['AkibaInterestRate'], 4, '.', '')) ?>" <?= $isAdmin ? '' : 'disabled' ?> required>
           </div>
           <div class="col-12">
             <?php if ($isAdmin): ?>

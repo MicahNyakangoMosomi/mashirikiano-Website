@@ -4,11 +4,13 @@ require_once __DIR__ . '/../classes/Auth.php';
 require_once __DIR__ . '/../classes/MemberService.php';
 require_once __DIR__ . '/../classes/SmsService.php';
 require_once __DIR__ . '/../classes/LoanService.php';
+require_once __DIR__ . '/../classes/AkibaInterestService.php';
 
 $member = Auth::requireMember();
 Auth::startSession();
 $pdo = Database::connection();
 LoanService::ensureTables($pdo);
+AkibaInterestService::ensureTables($pdo);
 
 $message = '';
 $messageType = 'info';
@@ -119,6 +121,16 @@ $wallets = LoanService::getMemberWalletBalances($pdo, (string)$member['MemberID'
 $akibaWallet = $wallets['akiba'];
 $totalUshirika = $wallets['ushirika'];
 $totalContributions = $wallets['totalContributions'];
+$akibaSummary = AkibaInterestService::memberSummary($pdo, (string)$member['MemberID']);
+$akibaContribution = (float)$akibaSummary['contribution'];
+$akibaInterest = (float)$akibaSummary['interest'];
+$akibaTotal = (float)$akibaSummary['total'];
+$akibaHistoryStmt = $pdo->prepare('SELECT CalculationDate, AnnualRate, InterestAmount, ClosingTotalBalance FROM akiba_interest_transactions WHERE MemberID = :mid ORDER BY CalculationDate DESC, InterestTransactionID DESC LIMIT 5');
+$akibaHistoryStmt->execute([':mid' => $member['MemberID']]);
+$akibaHistory = $akibaHistoryStmt->fetchAll();
+$akibaTxStmt = $pdo->prepare("(SELECT COALESCE(TranTime, CreatedAt) AS TxDate, TransactionType AS TxType, Amount AS TxAmount, TranID AS TxRef FROM member_transactions WHERE MemberID = :mid AND TransactionType IN ('contribution','withdrawal')) UNION ALL (SELECT CreatedAt AS TxDate, 'interest' AS TxType, InterestAmount AS TxAmount, CONCAT('AK-', InterestTransactionID) AS TxRef FROM akiba_interest_transactions WHERE MemberID = :mid2) ORDER BY TxDate DESC LIMIT 5");
+$akibaTxStmt->execute([':mid' => $member['MemberID'], ':mid2' => $member['MemberID']]);
+$akibaTransactions = $akibaTxStmt->fetchAll();
 
 // Total withdrawals
 $wStmt = $pdo->prepare("SELECT COALESCE(SUM(Amount), 0) FROM withdrawals WHERE MemberID = :member_id");
@@ -545,16 +557,16 @@ function dashboardUrl(array $params): string
       <?php if ($activeTab === 'dashboard'): ?>
         <div class="row g-3 mb-4">
           <div class="col-md-6 col-lg-4">
-            <div class="card metric h-100" style="border-left: 4px solid #e47001;">
+            <button type="button" class="card metric h-100 text-start w-100" style="border:0;border-left: 4px solid #e47001;cursor:pointer" data-bs-toggle="modal" data-bs-target="#akibaBalanceModal" aria-label="View Akiba balance details">
               <div class="card-body d-flex align-items-center gap-3">
                 <span class="metric-icon wallet-akiba"><i class="bi bi-wallet2"></i></span>
                 <div>
-                  <div class="small text-uppercase fw-bold wallet-akiba">Current Akiba Amount</div>
-                  <div class="h3 fw-bold mb-0 wallet-akiba">KES <?= number_format($akibaWallet, 2) ?></div>
-                  <div class="small text-muted" style="font-size:0.75rem;">Available everyday net savings (95%)</div>
+                  <div class="small text-uppercase fw-bold wallet-akiba">Total Akiba Balance</div>
+                  <div class="h3 fw-bold mb-0 wallet-akiba">KES <?= number_format($akibaTotal, 2) ?></div>
+                  <div class="small text-muted" style="font-size:0.75rem;">Akiba contributions plus interest · View details</div>
                 </div>
               </div>
-            </div>
+            </button>
           </div>
           <div class="col-md-6 col-lg-4">
             <div class="card metric h-100" style="border-left: 4px solid #489a12;">
@@ -1258,6 +1270,19 @@ function dashboardUrl(array $params): string
 
     </div>
   </main>
+
+  <div class="modal fade" id="akibaBalanceModal" tabindex="-1" aria-labelledby="akibaBalanceTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><div><h2 class="modal-title h5 fw-bold" id="akibaBalanceTitle">Akiba Wallet Overview</h2><div class="small text-muted">Member ID: <?= e($member['MemberID']) ?></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <ul class="nav nav-tabs" role="tablist"><li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#akiba-overview" type="button" role="tab">Overview</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#akiba-transactions" type="button" role="tab">Transactions</button></li></ul>
+        <div class="tab-content pt-3">
+          <div class="tab-pane fade show active" id="akiba-overview" role="tabpanel"><div class="h3 fw-bold text-success mb-3">KES <?= number_format($akibaTotal, 2) ?></div><dl class="row mb-0"><dt class="col-7">Akiba contribution (net)</dt><dd class="col-5 text-end">KES <?= number_format($akibaContribution, 2) ?></dd><dt class="col-7">Interest earned</dt><dd class="col-5 text-end">KES <?= number_format($akibaInterest, 2) ?></dd><dt class="col-7">Current total balance</dt><dd class="col-5 text-end fw-bold">KES <?= number_format($akibaTotal, 2) ?></dd><dt class="col-7">Last interest calculation</dt><dd class="col-5 text-end"><?= e($akibaSummary['last_day'] ?: 'Pending first EOD') ?></dd></dl></div>
+          <div class="tab-pane fade" id="akiba-transactions" role="tabpanel"><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Date</th><th>Transaction</th><th>Reference</th><th class="text-end">Amount</th></tr></thead><tbody><?php if (!$akibaTransactions): ?><tr><td colspan="4" class="text-muted text-center">No Akiba transactions recorded yet.</td></tr><?php else: foreach ($akibaTransactions as $tx): ?><tr><td><?= e(date('d M Y', strtotime($tx['TxDate']))) ?></td><td><?= e(ucfirst(str_replace('_', ' ', $tx['TxType']))) ?></td><td><?= e($tx['TxRef']) ?></td><td class="text-end">KES <?= number_format((float)$tx['TxAmount'], 2) ?></td></tr><?php endforeach; endif; ?></tbody></table></div></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
 
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script>
