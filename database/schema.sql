@@ -1,3 +1,5 @@
+-- Baseline schema retained for reference. Use financial_workflow_migration.sql
+-- as the single complete SACCO setup, including loans and Akiba interest.
 CREATE DATABASE IF NOT EXISTS `mashirikianosacc_mashirikiano`
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
