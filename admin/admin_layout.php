@@ -12,6 +12,7 @@ if (!function_exists('admin_header')) {
     {
         $links = [
             'dashboard' => ['label' => 'Dashboard', 'url' => 'index'],
+            'akiba_interest' => ['label' => 'Akiba Interest', 'url' => 'akiba_interest'],
             'register_member' => ['label' => 'Register Member', 'url' => 'register_member'],
             'manage_jobs' => ['label' => 'Manage Jobs', 'url' => 'manage_jobs'],
             'reports' => ['label' => 'Reports', 'url' => 'reports'],
@@ -52,7 +53,6 @@ if (!function_exists('admin_header')) {
             ],
             'messages' => ['label' => 'Messages', 'url' => 'messages'],
             'settings' => ['label' => 'Settings', 'url' => 'settings'],
-            'akiba_interest' => ['label' => 'Akiba Interest', 'url' => 'akiba_interest'],
         ];
         $shellClass = $wide ? 'admin-shell' : 'admin-shell admin-shell--narrow';
         ?>
