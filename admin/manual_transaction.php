@@ -27,7 +27,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['record_manual_transac
         $memberId = trim((string)($_POST['member_id'] ?? ''));
         $amountInput = trim((string)($_POST['amount'] ?? ''));
         $amount = filter_var($amountInput, FILTER_VALIDATE_FLOAT);
-        $reference = trim((string)($_POST['reference'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
         $tranDate = trim((string)($_POST['transaction_date'] ?? date('Y-m-d')));
         if ($memberId === '') {
@@ -38,6 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['record_manual_transac
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tranDate) || !checkdate((int)substr($tranDate, 5, 2), (int)substr($tranDate, 8, 2), (int)substr($tranDate, 0, 4))) {
             throw new InvalidArgumentException('Enter a valid transaction date.');
+        }
+        if ($tranDate > date('Y-m-d')) {
+            throw new InvalidArgumentException('Transaction date cannot be in the future.');
         }
 
         $pdo->beginTransaction();
@@ -67,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['record_manual_transac
             ':last_name' => $member['LastName'],
             ':phone' => $member['PrimaryNumber'],
             ':amount' => number_format((float)$amount, 2, '.', ''),
-            ':reference' => $reference !== '' ? $reference : $tranId,
+            ':reference' => $tranId,
             ':description' => $description !== '' ? $description : 'Admin-recorded monthly contribution',
             ':tran_time' => $tranTime,
         ]);
@@ -213,9 +215,9 @@ function mt_page_url(int $page, int $pageSize, string $search): string
       <div class="card-body">
         <h2 class="h5 fw-bold mb-3">Recent manual contributions</h2>
         <div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0">
-          <thead><tr><th>Transaction ID</th><th>Member</th><th>Reference</th><th>Date</th><th class="text-end">Amount (KES)</th></tr></thead><tbody>
-          <?php foreach ($recent as $item): ?><tr><td class="font-monospace"><?= mt_e($item['TranID']) ?></td><td><?= mt_e($item['FirstName'] . ' ' . $item['LastName']) ?></td><td><?= mt_e($item['Reference']) ?></td><td><?= mt_e($item['TranTime']) ?></td><td class="text-end"><?= number_format((float)$item['Amount'], 2) ?></td></tr><?php endforeach; ?>
-          <?php if (!$recent): ?><tr><td colspan="5" class="text-center text-muted py-3">No manual transactions recorded yet.</td></tr><?php endif; ?>
+          <thead><tr><th>Transaction ID</th><th>Member</th><th>Date</th><th class="text-end">Amount (KES)</th></tr></thead><tbody>
+          <?php foreach ($recent as $item): ?><tr><td class="font-monospace"><?= mt_e($item['TranID']) ?></td><td><?= mt_e($item['FirstName'] . ' ' . $item['LastName']) ?></td><td><?= mt_e($item['TranTime']) ?></td><td class="text-end"><?= number_format((float)$item['Amount'], 2) ?></td></tr><?php endforeach; ?>
+          <?php if (!$recent): ?><tr><td colspan="4" class="text-center text-muted py-3">No manual transactions recorded yet.</td></tr><?php endif; ?>
           </tbody></table></div>
       </div>
     </section>
@@ -229,9 +231,8 @@ function mt_page_url(int $page, int $pageSize, string $search): string
           <p>Member: <strong id="modalMemberName"></strong></p>
           <input type="hidden" name="record_manual_transaction" value="1"><input type="hidden" name="csrf_token" value="<?= mt_e($_SESSION['manual_transaction_csrf']) ?>"><input type="hidden" name="member_id" id="modalMemberId">
           <div class="mb-3"><label for="amount" class="form-label">Amount (KES)</label><input class="form-control" type="number" id="amount" name="amount" min="0.01" step="0.01" required></div>
-          <div class="mb-3"><label for="reference" class="form-label">Reference <span class="text-muted">(optional)</span></label><input class="form-control" id="reference" name="reference" maxlength="120"></div>
           <div class="mb-3"><label for="description" class="form-label">Description <span class="text-muted">(optional)</span></label><input class="form-control" id="description" name="description" maxlength="255" placeholder="Admin-recorded monthly contribution"></div>
-          <div><label for="transaction_date" class="form-label">Transaction date</label><input class="form-control" type="date" id="transaction_date" name="transaction_date" value="<?= mt_e(date('Y-m-d')) ?>" required></div>
+          <div><label for="transaction_date" class="form-label">Transaction date</label><input class="form-control" type="date" id="transaction_date" name="transaction_date" value="<?= mt_e(date('Y-m-d')) ?>" max="<?= mt_e(date('Y-m-d')) ?>" required></div>
           <div class="alert alert-info mt-3 mb-0">The full amount will be credited to Akiba. Ushirika share cut: <strong>KES 0.00</strong>.</div>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Review and record</button></div>
