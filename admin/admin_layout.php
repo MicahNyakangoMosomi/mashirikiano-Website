@@ -13,6 +13,13 @@ if (!function_exists('admin_header')) {
         $links = [
             'dashboard' => ['label' => 'Dashboard', 'url' => 'index'],
             'akiba_interest' => ['label' => 'Akiba Interest', 'url' => 'akiba_interest'],
+            'transactions' => [
+                'label' => 'Transactions',
+                'url' => 'manual_transaction',
+                'sub' => [
+                    'manual_transaction' => ['label' => 'Manual Transaction', 'url' => 'manual_transaction'],
+                ],
+            ],
             'register_member' => ['label' => 'Register Member', 'url' => 'register_member'],
             'manage_jobs' => ['label' => 'Manage Jobs', 'url' => 'manage_jobs'],
             'reports' => ['label' => 'Reports', 'url' => 'reports'],
