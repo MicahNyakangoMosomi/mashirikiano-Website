@@ -61,8 +61,14 @@ if (($_GET['download'] ?? '') === 'pdf') {
     $pdfParams = [];
 
     if ($pdfSearch !== '') {
-        $pdfWhere = "WHERE (w.MemberID LIKE :search OR m.FirstName LIKE :search OR m.LastName LIKE :search OR m.NationalID LIKE :search OR CONCAT(m.FirstName, ' ', m.LastName) LIKE :search OR w.Description LIKE :search)";
-        $pdfParams[':search'] = '%' . $pdfSearch . '%';
+        $pdfColumns = ['w.MemberID', 'm.FirstName', 'm.LastName', 'm.NationalID', "CONCAT(m.FirstName, ' ', m.LastName)", 'w.Description', 'w.Reference', 'w.TranID'];
+        $pdfConditions = [];
+        foreach ($pdfColumns as $index => $column) {
+            $key = ':search' . $index;
+            $pdfConditions[] = $column . ' LIKE ' . $key;
+            $pdfParams[$key] = '%' . $pdfSearch . '%';
+        }
+        $pdfWhere = 'WHERE (' . implode(' OR ', $pdfConditions) . ')';
     }
 
     $pdfStmt = $pdo->prepare("
@@ -97,14 +103,22 @@ if (($_GET['download'] ?? '') === 'pdf') {
 // Filtering & Pagination for Withdrawal Records
 $search = trim($_GET['search'] ?? '');
 $page = max(1, (int)($_GET['page'] ?? 1));
-$limit = 12;
+$limitOptions = [10, 20, 50];
+$limit = (int)($_GET['per_page'] ?? 10);
+if (!in_array($limit, $limitOptions, true)) $limit = 10;
 
 $whereClause = "";
 $params = [];
 
 if ($search !== '') {
-    $whereClause = "WHERE (w.MemberID LIKE :search OR m.FirstName LIKE :search OR m.LastName LIKE :search OR m.NationalID LIKE :search OR CONCAT(m.FirstName, ' ', m.LastName) LIKE :search OR w.Description LIKE :search)";
-    $params[':search'] = '%' . $search . '%';
+    $searchColumns = ['w.MemberID', 'm.FirstName', 'm.LastName', 'm.NationalID', "CONCAT(m.FirstName, ' ', m.LastName)", 'w.Description', 'w.Reference', 'w.TranID'];
+    $searchConditions = [];
+    foreach ($searchColumns as $index => $column) {
+        $key = ':search' . $index;
+        $searchConditions[] = $column . ' LIKE ' . $key;
+        $params[$key] = '%' . $search . '%';
+    }
+    $whereClause = 'WHERE (' . implode(' OR ', $searchConditions) . ')';
 }
 
 $countStmt = $pdo->prepare("
@@ -240,6 +254,7 @@ $netSavingsPool = max(0.00, $allContributions - $totalWithdrawn);
           <form class="d-flex gap-2" method="GET" action="withdrawal_logs.php">
             <div class="input-group input-group-sm">
               <input type="text" name="search" class="form-control" placeholder="Search logs by name, ID or ref..." value="<?= e($search) ?>">
+              <select name="per_page" class="form-select" aria-label="Rows per page" style="max-width:100px" onchange="this.form.submit()"><option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10 rows</option><option value="20" <?= $limit === 20 ? 'selected' : '' ?>>20 rows</option><option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 rows</option></select>
               <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Search</button>
               <?php if ($search !== ''): ?>
                 <a href="withdrawal_logs.php" class="btn btn-outline-secondary" title="Clear Search"><i class="bi bi-x-circle"></i></a>
@@ -301,15 +316,15 @@ $netSavingsPool = max(0.00, $allContributions - $totalWithdrawn);
           <nav>
             <ul class="pagination pagination-sm mb-0">
               <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
-                <a class="page-link" href="?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>">Previous</a>
+                <a class="page-link" href="?page=<?= max(1, $page - 1) ?>&search=<?= urlencode($search) ?>&per_page=<?= $limit ?>">Previous</a>
               </li>
               <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                 <li class="page-item <?= $i === $page ? 'active' : '' ?>">
-                  <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>"><?= $i ?></a>
+                  <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>&per_page=<?= $limit ?>"><?= $i ?></a>
                 </li>
               <?php endfor; ?>
               <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
-                <a class="page-link" href="?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>">Next</a>
+                <a class="page-link" href="?page=<?= min($totalPages, $page + 1) ?>&search=<?= urlencode($search) ?>&per_page=<?= $limit ?>">Next</a>
               </li>
             </ul>
           </nav>

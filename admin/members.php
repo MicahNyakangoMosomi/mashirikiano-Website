@@ -18,7 +18,7 @@ if (!empty($_SESSION['flash_message'])) {
 $search = trim($_GET['search'] ?? '');
 $statusFilter = (string)($_GET['status'] ?? 'Active');
 if (!in_array($statusFilter, ['Active', 'Pending', 'Suspended', 'Deleted'], true)) $statusFilter = 'Active';
-$allowedLimits = [5, 10, 25, 50];
+$allowedLimits = [10, 20, 50];
 $rowLimit = (int)($_GET['limit'] ?? 10);
 if (!in_array($rowLimit, $allowedLimits, true)) {
     $rowLimit = 10;
@@ -169,8 +169,14 @@ function loadMembers(PDO $pdo, string $search, int $limit, int $page, string $st
     $params = [':status' => $status];
 
     if ($search !== '') {
-        $whereSql .= " AND (m.MemberID LIKE :search OR m.FirstName LIKE :search OR m.LastName LIKE :search OR CONCAT(m.FirstName, ' ', m.LastName) LIKE :search OR m.PrimaryNumber LIKE :search OR m.Email LIKE :search OR m.NationalID LIKE :search)";
-        $params[':search'] = '%' . $search . '%';
+        $searchColumns = ['m.MemberID', 'm.FirstName', 'm.LastName', "CONCAT(m.FirstName, ' ', m.LastName)", 'm.PrimaryNumber', 'm.Email', 'm.NationalID'];
+        $searchConditions = [];
+        foreach ($searchColumns as $index => $column) {
+            $key = ':search' . $index;
+            $searchConditions[] = $column . ' LIKE ' . $key;
+            $params[$key] = '%' . $search . '%';
+        }
+        $whereSql .= ' AND (' . implode(' OR ', $searchConditions) . ')';
     }
 
     $countStmt = $pdo->prepare("SELECT COUNT(*) FROM members m {$whereSql}");
@@ -235,8 +241,14 @@ function loadMembersForPdf(PDO $pdo, string $search, string $status): array
     $params = [':status' => $status];
 
     if ($search !== '') {
-        $whereSql .= " AND (m.MemberID LIKE :search OR m.FirstName LIKE :search OR m.LastName LIKE :search OR CONCAT(m.FirstName, ' ', m.LastName) LIKE :search OR m.PrimaryNumber LIKE :search OR m.Email LIKE :search OR m.NationalID LIKE :search)";
-        $params[':search'] = '%' . $search . '%';
+        $searchColumns = ['m.MemberID', 'm.FirstName', 'm.LastName', "CONCAT(m.FirstName, ' ', m.LastName)", 'm.PrimaryNumber', 'm.Email', 'm.NationalID'];
+        $searchConditions = [];
+        foreach ($searchColumns as $index => $column) {
+            $key = ':search' . $index;
+            $searchConditions[] = $column . ' LIKE ' . $key;
+            $params[$key] = '%' . $search . '%';
+        }
+        $whereSql .= ' AND (' . implode(' OR ', $searchConditions) . ')';
     }
 
     $stmt = $pdo->prepare(
@@ -318,7 +330,7 @@ function renderMemberModals(array $members, array $memberTransactions): string
                 </div>
               </div>
               <div class="table-responsive">
-                <table class="table align-middle admin-report-table">
+                <table class="table align-middle admin-report-table" data-admin-table-tools="true">
                   <thead><tr><th>Reference</th><th>Date &amp; Time</th><th>Type</th><th>Description</th><th>Phone</th><th class="text-end">Amount</th></tr></thead>
                   <tbody>
                     <?php foreach (($memberTransactions[$member['MemberID']] ?? []) as $transaction): ?>
@@ -445,7 +457,7 @@ function renderPagination(int $currentPage, int $totalPages): string
           <form method="get" id="memberSearchForm" class="row g-2 search-row flex-grow-1 justify-content-end">
             <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
             <div class="col-lg-5">
-              <input class="form-control" id="memberSearch" name="search" value="<?= e($search) ?>" placeholder="Search by name, MemberID, phone, email, status or NationalID" autocomplete="off">
+              <input class="form-control" id="memberSearch" name="search" value="<?= e($search) ?>" placeholder="Search name, Member ID, phone, email, or National ID" autocomplete="off">
             </div>
             <div class="col-lg-2">
               <select class="form-select" id="rowLimit" name="limit">
@@ -475,7 +487,7 @@ function renderPagination(int $currentPage, int $totalPages): string
         <?php endif; ?>
         <div class="table-responsive">
           <?php if ($statusFilter === 'Deleted'): ?>
-          <table class="table align-middle admin-report-table">
+          <table class="table align-middle admin-report-table" data-admin-table-tools="true">
             <thead><tr><th>MemberID</th><th>Name</th><th>National ID</th><th>Phone</th><th>Previous Status</th><th>Deleted At</th><th>Penalty on Restore (KES)</th><th>Reason</th><th>Action</th></tr></thead>
             <tbody>
               <?php foreach ($deletedMembers as $deleted): ?>
@@ -508,7 +520,7 @@ function renderPagination(int $currentPage, int $totalPages): string
       <div class="card-body">
         <h2 class="h5 fw-bold mb-3">Unmatched Contribution Summaries</h2>
         <div class="table-responsive">
-          <table class="table align-middle admin-report-table">
+          <table class="table align-middle admin-report-table" data-admin-table-tools="true">
             <thead><tr><th>Account Number</th><th>Name</th><th>Phone</th><th>Records</th><th class="text-end">Total</th></tr></thead>
             <tbody>
               <?php foreach ($pendingContributions as $row): ?>
@@ -573,6 +585,9 @@ function renderPagination(int $currentPage, int $totalPages): string
         .then(function (data) {
           membersTableBody.innerHTML = data.rows;
           memberTransactionModals.innerHTML = data.modals;
+          if (window.adminEnhanceTableTools) {
+            window.adminEnhanceTableTools(memberTransactionModals);
+          }
           memberResultSummary.textContent = data.summary;
           memberPagination.innerHTML = data.pagination;
           currentPage = data.page;
@@ -626,5 +641,6 @@ function renderPagination(int $currentPage, int $totalPages): string
     });
     }
   </script>
+<script src="table_tools.js"></script>
 </body>
 </html>

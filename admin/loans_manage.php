@@ -111,8 +111,14 @@ if ($activeTab === 'active')      $loansQuery .= " AND al.loanStatus = 'ACTIVE'"
 elseif ($activeTab === 'in_arrears') $loansQuery .= " AND al.loanStatus = 'IN_ARREARS'";
 elseif ($activeTab === 'closed')  $loansQuery .= " AND al.loanStatus = 'CLOSED'";
 if ($search !== '') {
-    $loansQuery .= " AND (m.FirstName LIKE :s OR m.LastName LIKE :s OR al.memberID LIKE :s OR al.repayment_account LIKE :s OR la.loanType LIKE :s)";
-    $params[':s'] = "%$search%";
+    $searchColumns = ['m.FirstName', 'm.LastName', 'al.memberID', 'al.repayment_account', 'la.loanType'];
+    $searchConditions = [];
+    foreach ($searchColumns as $index => $column) {
+        $key = ':loan_search' . $index;
+        $searchConditions[] = $column . ' LIKE ' . $key;
+        $params[$key] = "%$search%";
+    }
+    $loansQuery .= ' AND (' . implode(' OR ', $searchConditions) . ')';
 }
 $loansQuery .= " ORDER BY al.activeLoanID DESC";
 $activeLoansStmt = $pdo->prepare($loansQuery);
@@ -131,8 +137,14 @@ $pendingQuery = "
 ";
 $pendingParams = [];
 if ($search !== '') {
-    $pendingQuery .= " AND (m.FirstName LIKE :ps OR m.LastName LIKE :ps OR la.memberID LIKE :ps OR la.loanType LIKE :ps)";
-    $pendingParams[':ps'] = "%$search%";
+    $searchColumns = ['m.FirstName', 'm.LastName', 'la.memberID', 'la.loanType'];
+    $searchConditions = [];
+    foreach ($searchColumns as $index => $column) {
+        $key = ':pending_search' . $index;
+        $searchConditions[] = $column . ' LIKE ' . $key;
+        $pendingParams[$key] = "%$search%";
+    }
+    $pendingQuery .= ' AND (' . implode(' OR ', $searchConditions) . ')';
 }
 $pendingQuery .= " ORDER BY la.loanApplicationID DESC";
 $pendingStmt = $pdo->prepare($pendingQuery);
@@ -267,7 +279,7 @@ if ($viewLoanId > 0) {
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table align-middle mb-0 admin-report-table">
+            <table class="table align-middle mb-0 admin-report-table" data-admin-table-tools="true">
               <thead>
                 <tr>
                   <th class="ps-3">Member</th>
@@ -363,7 +375,7 @@ if ($viewLoanId > 0) {
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table align-middle mb-0 admin-report-table">
+            <table class="table align-middle mb-0 admin-report-table" data-admin-table-tools="true">
               <thead>
                 <tr>
                   <th class="ps-3">App ID</th>
@@ -496,7 +508,7 @@ if ($viewLoanId > 0) {
           </div>
           <div class="modal-body p-4">
             <div class="table-responsive">
-              <table class="table table-sm align-middle admin-report-table">
+              <table class="table table-sm align-middle admin-report-table" data-admin-table-tools="true">
                 <thead>
                   <tr>
                     <th>Tx ID</th>
@@ -549,5 +561,6 @@ if ($viewLoanId > 0) {
   <?php endif; ?>
 
   <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="table_tools.js"></script>
 </body>
 </html>

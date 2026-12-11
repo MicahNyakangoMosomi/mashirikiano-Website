@@ -44,7 +44,7 @@ try {
 }
 
 $allowedTypes = ['contribution', 'deposit', 'loan_repayment'];
-$allowedLimits = [5, 10, 25, 50];
+$allowedLimits = [10, 20, 50];
 $typeInput = $_GET['type'] ?? 'contribution';
 $reportType = in_array($typeInput, $allowedTypes, true) ? $typeInput : 'contribution';
 $rowLimit = (int)($_GET['limit'] ?? 10);
@@ -119,8 +119,16 @@ function reportFilterSql(string $type, string $transactionSearch, string $dateFr
     $params = [':type' => $type];
 
     if ($transactionSearch !== '') {
-        $where .= ' AND TranID LIKE :transaction_id';
-        $params[':transaction_id'] = '%' . $transactionSearch . '%';
+        $where .= ' AND (TranID LIKE :transaction_id OR AccountNumber LIKE :account_number OR FirstName LIKE :first_name OR LastName LIKE :last_name OR CONCAT(FirstName, \' \', LastName) LIKE :full_name OR MSISDN LIKE :phone OR Description LIKE :description OR Reference LIKE :reference)';
+        $like = '%' . $transactionSearch . '%';
+        $params[':transaction_id'] = $like;
+        $params[':account_number'] = $like;
+        $params[':first_name'] = $like;
+        $params[':last_name'] = $like;
+        $params[':full_name'] = $like;
+        $params[':phone'] = $like;
+        $params[':description'] = $like;
+        $params[':reference'] = $like;
     }
 
     if ($dateFrom !== '') {
@@ -295,7 +303,7 @@ function renderPagination(int $currentPage, int $totalPages): string
               </select>
             </div>
             <div class="col-lg-2">
-              <input class="form-control" id="transactionIdSearch" name="transaction_id" value="<?= e($transactionSearch) ?>" placeholder="Transaction ID">
+              <input class="form-control" id="transactionIdSearch" name="transaction_id" value="<?= e($transactionSearch) ?>" placeholder="Search ID, member, phone, or reference" aria-label="Search transaction ID, member, phone, or reference">
             </div>
             <div class="col-lg-2">
               <input class="form-control" id="dateFrom" name="date_from" type="date" value="<?= e($dateFrom) ?>" aria-label="Date from">

@@ -57,14 +57,14 @@ if (($_GET['download'] ?? '') === 'pdf') {
     $pdfParams = [];
 
     if ($pdfSearch !== '') {
-        $pdfWhere = "WHERE (ct.MemberID LIKE :search
-            OR m.FirstName LIKE :search
-            OR m.LastName LIKE :search
-            OR ct.NationalID LIKE :search
-            OR CONCAT(m.FirstName,' ',m.LastName) LIKE :search
-            OR ct.TransferCode LIKE :search
-            OR ct.AdminName LIKE :search)";
-        $pdfParams[':search'] = '%' . $pdfSearch . '%';
+        $pdfColumns = ['ct.MemberID', 'm.FirstName', 'm.LastName', 'ct.NationalID', "CONCAT(m.FirstName,' ',m.LastName)", 'ct.TransferCode', 'ct.AdminName'];
+        $pdfConditions = [];
+        foreach ($pdfColumns as $index => $column) {
+            $key = ':search' . $index;
+            $pdfConditions[] = $column . ' LIKE ' . $key;
+            $pdfParams[$key] = '%' . $pdfSearch . '%';
+        }
+        $pdfWhere = 'WHERE (' . implode(' OR ', $pdfConditions) . ')';
     }
 
     $pdfStmt = $pdo->prepare("
@@ -104,21 +104,21 @@ if (($_GET['download'] ?? '') === 'pdf') {
 // ── Pagination & Search ───────────────────────────────────────────────────────
 $search  = trim($_GET['search'] ?? '');
 $page    = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 20;
-$offset  = ($page - 1) * $perPage;
+$perPage = (int)($_GET['per_page'] ?? 10);
+if (!in_array($perPage, [10, 20, 50], true)) $perPage = 10;
 
 $where  = '';
 $params = [];
 
 if ($search !== '') {
-    $where = "WHERE (ct.MemberID LIKE :search
-        OR m.FirstName LIKE :search
-        OR m.LastName LIKE :search
-        OR ct.NationalID LIKE :search
-        OR CONCAT(m.FirstName,' ',m.LastName) LIKE :search
-        OR ct.TransferCode LIKE :search
-        OR ct.AdminName LIKE :search)";
-    $params[':search'] = '%' . $search . '%';
+    $searchColumns = ['ct.MemberID', 'm.FirstName', 'm.LastName', 'ct.NationalID', "CONCAT(m.FirstName,' ',m.LastName)", 'ct.TransferCode', 'ct.AdminName'];
+    $searchConditions = [];
+    foreach ($searchColumns as $index => $column) {
+        $key = ':search' . $index;
+        $searchConditions[] = $column . ' LIKE ' . $key;
+        $params[$key] = '%' . $search . '%';
+    }
+    $where = 'WHERE (' . implode(' OR ', $searchConditions) . ')';
 }
 
 // Count for pagination
@@ -130,6 +130,8 @@ $countStmt = $pdo->prepare("
 $countStmt->execute($params);
 $totalRows  = (int)$countStmt->fetchColumn();
 $totalPages = max(1, (int)ceil($totalRows / $perPage));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $perPage;
 
 // Fetch page rows
 $stmt = $pdo->prepare("
@@ -244,6 +246,7 @@ $metrics = $pdo->query("
       <input type="text" name="search" class="form-control form-control-sm"
              placeholder="Search by member, name, NatID, ref code, admin…"
              value="<?= ctl_e($search) ?>">
+      <select name="per_page" class="form-select form-select-sm" aria-label="Rows per page" style="max-width:110px" onchange="this.form.submit()"><option value="10" <?= $perPage === 10 ? 'selected' : '' ?>>10 rows</option><option value="20" <?= $perPage === 20 ? 'selected' : '' ?>>20 rows</option><option value="50" <?= $perPage === 50 ? 'selected' : '' ?>>50 rows</option></select>
       <button type="submit" class="btn btn-sm btn-primary">Search</button>
       <?php if ($search !== ''): ?>
         <a href="credit_transfer_logs.php" class="btn btn-sm btn-outline-secondary">Clear</a>

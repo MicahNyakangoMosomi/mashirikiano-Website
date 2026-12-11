@@ -296,7 +296,7 @@ $recoveryRate   = ($disbursedTotal > 0) ? round(($repaidTotal / $disbursedTotal)
           </div>
           <div class="small text-muted mb-3">Live distribution by loan product.</div>
           <div class="table-responsive">
-            <table class="table align-middle mb-0 admin-report-table">
+            <table class="table align-middle mb-0 admin-report-table" data-admin-table-tools="true">
               <thead>
                 <tr>
                   <th>Product</th>
@@ -485,5 +485,6 @@ $recoveryRate   = ($disbursedTotal > 0) ? round(($repaidTotal / $disbursedTotal)
     }
   });
   </script>
+<script src="table_tools.js"></script>
 </body>
 </html>

@@ -220,14 +220,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['process_withdrawal'])
 // Filtering & Pagination for Active Members
 $search = trim($_GET['search'] ?? '');
 $page = max(1, (int)($_GET['page'] ?? 1));
-$limit = 10;
+$limitOptions = [10, 20, 50];
+$limit = (int)($_GET['per_page'] ?? 10);
+if (!in_array($limit, $limitOptions, true)) $limit = 10;
 
 $whereClause = "WHERE m.Status = 'Active'";
 $params = [];
 
 if ($search !== '') {
-    $whereClause .= " AND (m.MemberID LIKE :search OR m.FirstName LIKE :search OR m.LastName LIKE :search OR m.NationalID LIKE :search OR CONCAT(m.FirstName, ' ', m.LastName) LIKE :search)";
-    $params[':search'] = '%' . $search . '%';
+    $searchColumns = ['m.MemberID', 'm.FirstName', 'm.LastName', 'm.NationalID', 'm.PrimaryNumber', "CONCAT(m.FirstName, ' ', m.LastName)"];
+    $searchConditions = [];
+    foreach ($searchColumns as $index => $column) {
+        $key = ':member_search' . $index;
+        $searchConditions[] = $column . ' LIKE ' . $key;
+        $params[$key] = '%' . $search . '%';
+    }
+    $whereClause .= ' AND (' . implode(' OR ', $searchConditions) . ')';
 }
 
 $countStmt = $pdo->prepare("SELECT COUNT(*) FROM members m {$whereClause}");
@@ -383,6 +391,7 @@ $totalAkibaWallet = max(0.00, $allAkiba - $allWithdrawals);
         <form class="d-flex gap-2" method="GET" action="withdrawals.php">
           <div class="input-group input-group-sm">
             <input type="text" name="search" class="form-control" placeholder="Search by name, ID or phone..." value="<?= e($search) ?>">
+            <select name="per_page" class="form-select" aria-label="Rows per page" style="max-width:100px" onchange="this.form.submit()"><option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10 rows</option><option value="20" <?= $limit === 20 ? 'selected' : '' ?>>20 rows</option><option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 rows</option></select>
             <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Search</button>
             <?php if ($search !== ''): ?>
               <a href="withdrawals.php" class="btn btn-outline-secondary" title="Clear Search"><i class="bi bi-x-circle"></i></a>
@@ -461,15 +470,15 @@ $totalAkibaWallet = max(0.00, $allAkiba - $allWithdrawals);
           <nav>
             <ul class="pagination pagination-sm mb-0">
               <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
-                <a class="page-link" href="?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>">Previous</a>
+                <a class="page-link" href="?page=<?= max(1, $page - 1) ?>&search=<?= urlencode($search) ?>&per_page=<?= $limit ?>">Previous</a>
               </li>
               <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                 <li class="page-item <?= $i === $page ? 'active' : '' ?>">
-                  <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>"><?= $i ?></a>
+                  <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>&per_page=<?= $limit ?>"><?= $i ?></a>
                 </li>
               <?php endfor; ?>
               <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
-                <a class="page-link" href="?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>">Next</a>
+                <a class="page-link" href="?page=<?= min($totalPages, $page + 1) ?>&search=<?= urlencode($search) ?>&per_page=<?= $limit ?>">Next</a>
               </li>
             </ul>
           </nav>

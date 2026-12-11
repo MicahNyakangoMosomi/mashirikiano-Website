@@ -156,12 +156,13 @@ foreach ($monthly as $monthRow) {
       <?php endforeach; endif; ?>
     </div></section>
 
-    <section class="card ai-card"><div class="card-body"><h2 class="h5 fw-bold">Member Akiba balances</h2><div class="table-responsive"><table class="table table-hover align-middle">
+    <section class="card ai-card"><div class="card-body"><h2 class="h5 fw-bold">Member Akiba balances</h2><div class="table-responsive"><table class="table table-hover align-middle" data-admin-table-tools="true">
       <thead><tr><th>Member ID</th><th>Member</th><th class="text-end">Contributions</th><th class="text-end">Interest earned</th><th class="text-end">Total balance</th><th>Last calculated</th></tr></thead>
       <tbody><?php if (!$members): ?><tr><td colspan="6" class="text-center text-muted">No member balances found.</td></tr><?php else: foreach ($members as $member): ?>
         <tr><td><?= ai_e($member['MemberID']) ?></td><td><?= ai_e($member['FirstName'] . ' ' . $member['LastName']) ?></td><td class="text-end">KES <?= number_format((float)$member['contribution'], 2) ?></td><td class="text-end">KES <?= number_format((float)$member['interest'], 2) ?></td><td class="text-end fw-bold">KES <?= number_format((float)$member['contribution'] + (float)$member['interest'], 2) ?></td><td><?= ai_e($member['last_day'] ?: 'Not calculated') ?></td></tr>
       <?php endforeach; endif; ?></tbody>
     </table></div></div></section>
   </main>
+<script src="table_tools.js"></script>
 </body>
 </html>
